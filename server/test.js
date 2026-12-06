@@ -211,6 +211,7 @@ async function main() {
   const seqT = (await api('GET', '/v1/chats', null, tc)).body.seq;
   r = await api('POST', '/v1/test', { delay: 0 }, tc);
   ok(r.status === 200 && r.body.msg && r.body.msg.t, 'Testnachricht sofort');
+  ok(r.body.push && r.body.push.ok === false && r.body.push.error === 'none', 'Testnachricht: kein Push-Dienst gemeldet');
   r = await api('GET', '/v1/poll?since=' + seqT, null, tc);
   ok(r.body.msgs.some((x) => x.chat === 'u.watchietalkie' && x.f === 'watchietalkie' && x.t), 'Testnachricht per Polling');
   r = await api('GET', '/v1/chats', null, tc);
@@ -232,6 +233,15 @@ async function main() {
   ok(r.status === 400, 'ntfy: http abgelehnt');
   r = await api('PUT', '/v1/me', { cfg: { ntfy: 'wt-abcdefghijkl', ntfyUrl: 'https://ntfy.example.org/' } }, tc);
   ok(r.status === 200 && r.body.cfg.ntfy === 'wt-abcdefghijkl' && r.body.cfg.ntfyUrl === 'https://ntfy.example.org', 'ntfy: Thema + Server gespeichert');
+  r = await api('PUT', '/v1/me', { cfg: { ntfy: 'watch' } }, tc);
+  ok(r.status === 200 && r.body.cfg.ntfy === 'watch', 'ntfy: kurzes eigenes Thema auf eigenem Server erlaubt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfy: 'mein thema' } }, tc);
+  ok(r.status === 400, 'ntfy: Leerzeichen im eigenen Thema abgelehnt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUrl: '' } }, tc);
+  ok(r.status === 400, 'ntfy: kurzes Thema nicht auf dem öffentlichen Server');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUrl: '', ntfy: 'wt-abcdefghijkl' } }, tc);
+  ok(r.status === 200 && r.body.cfg.ntfyUrl === '' && r.body.cfg.ntfy === 'wt-abcdefghijkl', 'ntfy: zurück zum öffentlichen Server mit zufälligem Thema');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUrl: 'https://ntfy.example.org' } }, tc);
   r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'bob', ntfyPass: '' } }, tc);
   ok(r.status === 400, 'ntfy: Benutzer ohne Passwort abgelehnt');
   r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'a:b', ntfyPass: 'geheim' } }, tc);
@@ -270,6 +280,8 @@ async function main() {
   ok(r.status === 200 && r.body.pauseLeft === 30, 'Push-Pause gestartet (Standarddauer)');
   r = await api('POST', '/v1/me/pause', { on: true, min: 5 }, tc);
   ok(r.body.pauseLeft === 5, 'Push-Pause mit eigener Dauer');
+  r = await api('POST', '/v1/test', { delay: 0 }, tc);
+  ok(r.body.push && r.body.push.error === 'paused' && r.body.push.min === 5, 'Testnachricht: Pause gemeldet');
   r = await api('POST', '/v1/me/pause', { on: false }, tc);
   ok(r.body.pauseLeft === 0, 'Push-Pause beendet');
   r = await api('POST', '/v1/me/pause', { on: true });
@@ -401,7 +413,8 @@ async function main() {
     ok((await api('POST', '/v1/me/aliases', { name: 'hb_' + sfx }, tp)).status === 200, 'Zweitname: Besitzer holt ihn zurück');
     // Eigener ntfy-Server, dessen Name auf 127.0.0.1 zeigt: wird nicht angefragt (Log), nur wenn DNS erreichbar ist
     await api('PUT', '/v1/me', { cfg: { push: 'ntfy', ntfy: 'wt-abcdefghijkl', ntfyUrl: 'https://localtest.me' } }, tr);
-    await api('POST', '/v1/test', { delay: 0 }, tr);
+    r = await api('POST', '/v1/test', { delay: 0 }, tr);
+    ok(r.body.push && r.body.push.service === 'ntfy' && ['private', 'dns'].includes(r.body.push.error), 'Testnachricht: interne Adresse gemeldet');
     await new Promise((x) => setTimeout(x, 1500));
     const log = fs.readFileSync(path.join(path.dirname(child.spawnargs[1]), 'logs', 'app.log'), 'utf8');
     ok(/Adresse nicht öffentlich: localtest\.me|ENOTFOUND|EAI_AGAIN/.test(log), 'ntfy: interne Adresse per DNS-Name abgelehnt');
