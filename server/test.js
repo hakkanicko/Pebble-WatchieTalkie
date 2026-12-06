@@ -232,6 +232,18 @@ async function main() {
   ok(r.status === 400, 'ntfy: http abgelehnt');
   r = await api('PUT', '/v1/me', { cfg: { ntfy: 'wt-abcdefghijkl', ntfyUrl: 'https://ntfy.example.org/' } }, tc);
   ok(r.status === 200 && r.body.cfg.ntfy === 'wt-abcdefghijkl' && r.body.cfg.ntfyUrl === 'https://ntfy.example.org', 'ntfy: Thema + Server gespeichert');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'bob', ntfyPass: '' } }, tc);
+  ok(r.status === 400, 'ntfy: Benutzer ohne Passwort abgelehnt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'a:b', ntfyPass: 'geheim' } }, tc);
+  ok(r.status === 400, 'ntfy: Doppelpunkt im Benutzernamen abgelehnt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: '', ntfyPass: 'tk_ab cd' } }, tc);
+  ok(r.status === 400, 'ntfy: Token mit Leerzeichen abgelehnt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'bob', ntfyPass: 'pass\nX-Evil: 1' } }, tc);
+  ok(r.status === 400, 'ntfy: Steuerzeichen im Passwort abgelehnt');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: 'bob', ntfyPass: 'geheim wort' } }, tc);
+  ok(r.status === 200 && r.body.cfg.ntfyUser === 'bob' && r.body.cfg.ntfyPass === 'geheim wort', 'ntfy: Benutzer + Passwort gespeichert');
+  r = await api('PUT', '/v1/me', { cfg: { ntfyUser: '', ntfyPass: 'tk_abcdefghijklmnopqrstuvwxyz123' } }, tc);
+  ok(r.status === 200 && r.body.cfg.ntfyUser === '' && r.body.cfg.ntfyPass.startsWith('tk_'), 'ntfy: Zugangstoken gespeichert');
   r = await api('PUT', '/v1/me', { cfg: { push: 'ntfy', ntfy: 'wt-abcdefghijkl' } }, tc);
   ok(r.status === 200 && r.body.cfg.push === 'ntfy', 'Dienst ntfy gewählt');
   r = await api('PUT', '/v1/me', { cfg: { push: 'sms' } }, tc);
@@ -246,8 +258,8 @@ async function main() {
   ok(r.status === 400 && !r.body.server, 'Pushover ohne Anwendungstoken abgelehnt');
   r = await api('PUT', '/v1/me', { cfg: { push: 'pushover', poUser: 'u'.repeat(30), poToken: 'a'.repeat(30) } }, tc);
   ok(r.status === 200 && r.body.cfg.push === 'pushover' && r.body.cfg.poUser.length === 30, 'Pushover gespeichert');
-  r = await api('PUT', '/v1/me', { cfg: { push: '', ntfy: '', ntfyUrl: '', poUser: '', poToken: '' } }, tc);
-  ok(r.status === 200 && r.body.cfg.push === '' && r.body.cfg.ntfy === '' && r.body.cfg.ntfyUrl === '', 'Handy-Benachrichtigung ausgeschaltet');
+  r = await api('PUT', '/v1/me', { cfg: { push: '', ntfy: '', ntfyUrl: '', ntfyUser: '', ntfyPass: '', poUser: '', poToken: '' } }, tc);
+  ok(r.status === 200 && r.body.cfg.push === '' && r.body.cfg.ntfy === '' && r.body.cfg.ntfyUrl === '' && r.body.cfg.ntfyPass === '', 'Handy-Benachrichtigung ausgeschaltet');
   // Ruhefenster + Pause per Uhr-Taste
   r = await api('PUT', '/v1/me', { cfg: { pushGap: 10, pauseMin: 30 } }, tc);
   ok(r.status === 200 && r.body.cfg.pushGap === 10 && r.body.cfg.pauseMin === 30 && r.body.pauseLeft === 0, 'Ruhefenster + Pausendauer gespeichert');

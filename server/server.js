@@ -50,7 +50,7 @@ const origLog = console.log, origErr = console.error;
 console.log = (...a) => { logLine('INFO', a); origLog(...a); };
 console.error = (...a) => { logLine('ERROR', a); origErr(...a); };
 
-const VERSION = '1.13.0';
+const VERSION = '1.14.0';
 const ROOT = __dirname;
 const DATA = path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA, 'db.json');
@@ -339,8 +339,8 @@ function pushPhone(r, text) {
   const c = r.cfg;
   const push = c.push !== undefined ? c.push : (c.ntfy ? 'ntfy' : '');   // Konten aus 1.3.0 kannten nur ntfy
   if (push === 'ntfy' && c.ntfy && NTFY_URL !== 'off')
-    httpsPost('ntfy', r, (c.ntfyUrl || NTFY_URL) + '/' + c.ntfy, text,
-      { 'Content-Type': 'text/plain; charset=utf-8', Title: 'WatchieTalkie2', Tags: 'speech_balloon' });
+    httpsPost('ntfy', r, (c.ntfyUrl || NTFY_URL) + '/' + c.ntfy, text, Object.assign(
+      { 'Content-Type': 'text/plain; charset=utf-8', Title: 'WatchieTalkie2', Tags: 'speech_balloon' }, ntfyAuth(c)));
   else if (push === 'telegram' && c.tgBot && c.tgChat)
     httpsPost('Telegram', r, 'https://api.telegram.org/bot' + c.tgBot + '/sendMessage',
       JSON.stringify({ chat_id: c.tgChat, text: '\ud83d\udcac WatchieTalkie2 \u2013 ' + text }), { 'Content-Type': 'application/json' });
@@ -350,6 +350,11 @@ function pushPhone(r, text) {
       { 'Content-Type': 'application/x-www-form-urlencoded' });
   else return false;
   return true;
+}
+/* Zugangsdaten für einen geschützten ntfy-Server: mit Benutzername Basic-Auth, ohne nur Zugangstoken (Bearer tk_…) */
+function ntfyAuth(c) {
+  if (!c.ntfyPass) return {};
+  return { Authorization: c.ntfyUser ? 'Basic ' + Buffer.from(c.ntfyUser + ':' + c.ntfyPass, 'utf8').toString('base64') : 'Bearer ' + c.ntfyPass };
 }
 function httpsPost(what, r, url, body, headers) {
   if (!pushBudget(r)) return;
@@ -539,6 +544,17 @@ route('PUT', /^\/v1\/me$/, true, (req, b, u) => {
         if (v === NTFY_URL) v = '';
       }
       u.cfg.ntfyUrl = v;
+    }
+    /* Zugang zum eigenen ntfy-Server (optional): Benutzername + Passwort oder nur ein Zugangstoken; leer = ohne Anmeldung */
+    if (typeof c.ntfyUser === 'string' || typeof c.ntfyPass === 'string') {
+      const nu = typeof c.ntfyUser === 'string' ? c.ntfyUser.trim() : (u.cfg.ntfyUser || '');
+      const np = typeof c.ntfyPass === 'string' ? c.ntfyPass : (u.cfg.ntfyPass || '');
+      if (nu.length > 64 || /[:\x00-\x1f\x7f]/.test(nu)) fail(400, 'Ungültiger ntfy-Benutzername');
+      if (np.length > 128 || /[\x00-\x1f\x7f]/.test(np) || (!nu && /[^\x21-\x7e]/.test(np)))   // ein Token geht roh in den Header
+        fail(400, 'Ungültiges ntfy-Passwort oder -Token');
+      if (nu && !np) fail(400, 'ntfy: Passwort fehlt');
+      u.cfg.ntfyUser = nu;
+      u.cfg.ntfyPass = np;
     }
   }
   if (typeof b.timelineToken === 'string') {
@@ -990,6 +1006,8 @@ const TYPES = { html: 'text/html; charset=utf-8', svg: 'image/svg+xml' };
 /* Fehlermeldungen auf Englisch, wenn der Client nicht Deutsch spricht (Accept-Language) */
 const EN_ERR = { 'Ungültiges ntfy-Thema (12–64 Zeichen A–Z, 0–9, _ -)': 'Invalid ntfy topic (12–64 characters A–Z, 0–9, _ -)',
   'Ungültiger ntfy-Server (https://…)': 'Invalid ntfy server (https://…)', 'ntfy: Thema fehlt': 'ntfy: topic missing',
+  'Ungültiger ntfy-Benutzername': 'Invalid ntfy username', 'Ungültiges ntfy-Passwort oder -Token': 'Invalid ntfy password or token',
+  'ntfy: Passwort fehlt': 'ntfy: password missing',
   'Unbekannter Benachrichtigungsdienst': 'Unknown notification service', 'Telegram: erst verbinden': 'Telegram: connect first',
   'Ungültiger Pushover-Nutzerschlüssel (30 Zeichen)': 'Invalid Pushover user key (30 characters)',
   'Ungültiges Pushover-Anwendungstoken (30 Zeichen)': 'Invalid Pushover API token (30 characters)', 'Pushover: Schlüssel fehlt': 'Pushover: user key or API token missing',

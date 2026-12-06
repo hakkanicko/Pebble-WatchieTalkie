@@ -136,6 +136,13 @@
           <p class="muted">The topic works like a password: anyone who knows it can read these notices, so keep it to yourself.</p>
           <label for="ntfyUrl">Own ntfy server (optional, https)</label>
           <input type="url" id="ntfyUrl" placeholder="https://ntfy.sh">
+          <div id="ntfyAuthBox" class="hidden">
+            <p class="muted">If your server requires a login (access control), enter a user allowed to write to this topic. For an access token (<code>tk_…</code>), leave the username empty.</p>
+            <label for="ntfyUser">Username (optional)</label>
+            <input type="text" id="ntfyUser" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <label for="ntfyPass">Password or access token (optional)</label>
+            <input type="password" id="ntfyPass" autocomplete="off">
+          </div>
         </div>
         <div id="pushTelegram" class="hidden">
           <p class="muted">1. In Telegram open <a href="https://t.me/BotFather">@BotFather</a>, send <code>/newbot</code> and copy the bot token.<br>
@@ -342,6 +349,8 @@ function render() {
     $('push').value = me.cfg.push !== undefined ? me.cfg.push : (me.cfg.ntfy ? 'ntfy' : '');
     $('ntfyTopic').value = me.cfg.ntfy || $('ntfyTopic').value;
     $('ntfyUrl').value = me.cfg.ntfyUrl || '';
+    $('ntfyUser').value = me.cfg.ntfyUser || '';
+    $('ntfyPass').value = me.cfg.ntfyPass || '';
     $('poUser').value = me.cfg.poUser || '';
     $('poToken').value = me.cfg.poToken || '';
     $('pushGap').value = String(me.cfg.pushGap || 0);
@@ -362,6 +371,7 @@ function pushShow() {
   $('pushTiming').classList.toggle('hidden', !v);
   $('pushAllow').classList.toggle('hidden', !v);
   const srv = $('ntfyUrl').value.trim() || $('ntfyUrl').placeholder;
+  $('ntfyAuthBox').classList.toggle('hidden', !$('ntfyUrl').value.trim() && !$('ntfyUser').value && !$('ntfyPass').value);
   $('ntfyServerHint').textContent = /^https:\/\/ntfy\.sh\/?$/.test(srv) ? '' : '(server: ' + srv + ')';
 }
 function ntfyNewTopic() {
@@ -433,6 +443,7 @@ const saveCfg = () => {
   return api('PUT', '/v1/me', { cfg: { qr, vibe: $('vibe').checked, notify: $('notify').checked, beep: $('beep').checked,
     push: $('push').value === 'telegram' && !(me && me.cfg.tgChat) ? '' : $('push').value,
     ntfy: $('push').value === 'ntfy' ? $('ntfyTopic').value : (me && me.cfg.ntfy) || '', ntfyUrl: $('ntfyUrl').value.trim(),
+    ntfyUser: $('ntfyUser').value.trim(), ntfyPass: $('ntfyPass').value,
     poUser: $('poUser').value.trim(), poToken: $('poToken').value.trim(),
     pushGap: +$('pushGap').value, pauseMin: +$('pauseMin').value } });
 };
@@ -442,7 +453,7 @@ const sendTest = (delay) => async () => {
 $('testNow').onclick = sendTest(0);
 $('testLater').onclick = sendTest(15);
 $('qr').oninput = () => { $('qr').dataset.touched = '1'; };
-$('pushGap').onchange = $('pauseMin').onchange = $('push').onchange = $('ntfyUrl').oninput = $('poUser').oninput = $('poToken').oninput = () => { $('push').dataset.touched = '1'; pushShow(); };
+$('pushGap').onchange = $('pauseMin').onchange = $('push').onchange = $('ntfyUrl').oninput = $('ntfyUser').oninput = $('ntfyPass').oninput = $('poUser').oninput = $('poToken').oninput = () => { $('push').dataset.touched = '1'; pushShow(); };
 $('ntfyNew').onclick = () => { $('push').dataset.touched = '1'; $('ntfyTopic').value = ntfyNewTopic(); };
 $('tgConnect').onclick = async () => {
   try { await act('POST', '/v1/me/telegram', { bot: $('tgBot').value.trim() }, 'Telegram connected')(); $('tgBot').value = ''; } catch (e) { flash(e.message); }

@@ -27,7 +27,7 @@ A Pebble app cannot listen for messages while it is closed. In the past a server
 
 | Service | Cost | Setup |
 |---|---|---|
-| [ntfy](https://ntfy.sh) | free, open source | subscribe to the topic from the settings page in the ntfy app; your own ntfy server (https) is possible |
+| [ntfy](https://ntfy.sh) | free, open source | subscribe to the topic from the settings page in the ntfy app; your own ntfy server (https) is possible, with username/password or access token if it requires a login |
 | Telegram | free | create your own bot with @BotFather, send it "/start", enter the bot token → "Connect" (the server fetches the chat ID) |
 | [Pushover](https://pushover.net) | one-time purchase after 30 days | enter your user key + the API token of your own Pushover application (the server operator can provide one for everyone via `PUSHOVER_TOKEN`) |
 
@@ -136,7 +136,7 @@ JSON, authentication with `Authorization: Bearer <device token>`. Chat IDs: `u.<
 | GET | `/v1/info` | Server info |
 | GET | `/v1/stats` | Public counters: users, groups, messages, how many dictated, voice messages (`audio`), last 14 days (`days`) |
 | POST | `/v1/register` | `{name, code?}` → `{name, token}` |
-| GET / PUT / DELETE | `/v1/me` | Profile, settings (`cfg`, incl. `push` = `''`/`ntfy`/`telegram`/`pushover`, `ntfy`, `ntfyUrl`, `poUser`, `poToken`), `pubKey`, `timelineToken`, delete account |
+| GET / PUT / DELETE | `/v1/me` | Profile, settings (`cfg`, incl. `push` = `''`/`ntfy`/`telegram`/`pushover`, `ntfy`, `ntfyUrl`, `ntfyUser`, `ntfyPass` (password, or access token when `ntfyUser` is empty), `poUser`, `poToken`), `pubKey`, `timelineToken`, delete account |
 | POST · DELETE | `/v1/me/aliases` · `/v1/me/aliases/:name` | `{name}` add alias (max. 3) / remove |
 | GET | `/v1/keys` | Public keys of contacts and group members; `voice` = those whose watch has microphone and speaker |
 | POST | `/v1/contacts` | `{name}` invite (accepts if the other user has already invited you) |
